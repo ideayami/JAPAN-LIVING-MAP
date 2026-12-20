@@ -1,0 +1,39 @@
+{
+ "source": "OpenStreetMap（Overpass API経由）",
+ "sourceUrl": "https://www.openstreetmap.org/copyright",
+ "license": "ODbL 1.0（© OpenStreetMap contributors）",
+ "fetchedAt": "2026-12-20",
+ "categories": [
+  "図書館",
+  "郵便局",
+  "公民館・コミュニティセンター",
+  "行政窓口",
+  "公園",
+  "薬局"
+ ],
+ "retrieved": {
+  "図書館": 3708,
+  "郵便局": 23902,
+  "公民館・コミュニティセンター": 22081,
+  "行政窓口": 4629,
+  "公園": 68595,
+  "薬局": 23255
+ },
+ "included": {
+  "図書館": 3659,
+  "郵便局": 2200,
+  "公民館・コミュニティセンター": 2200,
+  "行政窓口": 1800,
+  "公園": 2200,
+  "薬局": 1200
+ },
+ "totalIncluded": 13259,
+ "files": [
+  "facilities-1.json",
+  "facilities-2.json",
+  "facilities-3.json",
+  "facilities-4.json",
+  "facilities-5.json"
+ ],
+ "note": "図書館はnode・wayを取得（relationは取得時にエラーとなり未取得）。名称のある施設を取得し、同名・近接座標の重複を除いたうえで、容量の都合で分類ごとに地理的（緯度経度0.25度グリッド）に分散させて抽出して掲載。全件ではありません。住所・営業時間はOSMに登録がある場合のみ表示し、ない場合は未確認／要確認と表示します。営業状況は推測しません。"
+}
