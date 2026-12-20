@@ -33,7 +33,16 @@
   "facilities-2.json",
   "facilities-3.json",
   "facilities-4.json",
-  "facilities-5.json"
+  "facilities-5.json",
+  "facilities-6.json",
+  "facilities-7.json",
+  "facilities-8.json",
+  "facilities-9.json",
+  "facilities-10.json",
+  "facilities-11.json",
+  "facilities-12.json",
+  "facilities-13.json",
+  "facilities-14.json"
  ],
  "note": "図書館はnode・wayを取得（relationは取得時にエラーとなり未取得）。名称のある施設を取得し、同名・近接座標の重複を除いたうえで、容量の都合で分類ごとに地理的（緯度経度0.25度グリッド）に分散させて抽出して掲載。全件ではありません。住所・営業時間はOSMに登録がある場合のみ表示し、ない場合は未確認／要確認と表示します。営業状況は推測しません。"
 }
