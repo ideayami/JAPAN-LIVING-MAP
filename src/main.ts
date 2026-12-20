@@ -40,6 +40,48 @@ function loadData(): Promise<{ meta: DataMeta; facilities: Facility[] }> {
   return dataPromise;
 }
 
+
+// カテゴリ別の公式情報確認（2026-12-20に各公式ページで確認）。
+// overview=概要、confirmed=公式ページで確認した内容、remaining=確認できず未確認として残す項目と理由。
+interface CategoryInfo { overview: string; confirmed: string; source: string; url: string; remaining: string }
+const CATEGORY_INFO: Record<string, CategoryInfo> = {
+  '病院・診療所': { overview: '病気・けがの診察や治療を受ける医療機関です。', confirmed: '厚生労働省「医療情報ネット（ナビイ）」で全国の病院・診療所を診療科目・場所・受付時間などの条件で検索できることを確認しました。', source: '厚生労働省 医療情報ネット（ナビイ）', url: 'https://www.iryou.teikyouseido.mhlw.go.jp', remaining: '当サイトへの施設一覧の取り込みは未確認（利用条件の確認が済んでいないため）。診断・治療の判断は行いません。' },
+  '歯科医院': { overview: '歯や口の診察・治療を受ける歯科医療機関です。', confirmed: '厚生労働省「医療情報ネット（ナビイ）」の検索対象に歯科診療所が含まれることを確認しました。', source: '厚生労働省 医療情報ネット（ナビイ）', url: 'https://www.iryou.teikyouseido.mhlw.go.jp', remaining: '当サイトへの施設一覧の取り込みは未確認（利用条件の確認が済んでいないため）。' },
+  '薬局': { overview: '処方箋による調剤や医薬品の販売を行う施設です。', confirmed: '厚生労働省「医療情報ネット（ナビイ）」で薬局も検索できることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: '厚生労働省 医療情報ネット（ナビイ）', url: 'https://www.iryou.teikyouseido.mhlw.go.jp', remaining: '営業時間・在庫は施設ごとに異なるため要確認です。' },
+  '介護施設': { overview: '介護保険サービスを提供する事業所・施設です。', confirmed: '厚生労働省「介護サービス情報公表システム」で全国の介護サービス事業所のサービス内容などを検索・閲覧できることを確認しました。', source: '厚生労働省 介護サービスの情報公表制度', url: 'https://www.mhlw.go.jp/stf/kaigo-kouhyou.html', remaining: '空き状況・受け入れ可否は当サイトでは未確認（公式提供情報がないため）。介護認定の判定は行いません。' },
+  '福祉施設': { overview: '高齢者・障害者・児童などを支援する福祉サービス事業所です。', confirmed: '独立行政法人福祉医療機構「WAM NET」が福祉・保健・医療の総合情報サイトとして事業者情報を提供していることを確認しました。', source: '福祉医療機構 WAM NET', url: 'https://www.wam.go.jp/', remaining: '当サイトへの施設一覧の取り込みは未確認（利用条件の確認が済んでいないため）。' },
+  '保育園・幼稚園': { overview: '就学前の子どもの保育・教育を行う施設です。', confirmed: 'こども家庭庁が保育に関する制度・施策の情報を公式ページで公開していることを確認しました。入園申込みは市区町村が窓口です。', source: 'こども家庭庁 保育', url: 'https://www.cfa.go.jp/policies/hoiku', remaining: '空き状況・入園可否は自治体ごとに異なるため未確認（お住まいの市区町村で確認してください）。' },
+  '学校・大学': { overview: '小学校から大学までの教育機関です。', confirmed: '文部科学省「学校基本調査」が学校数・在学者数などの全国統計を公表していることを確認しました。', source: '文部科学省 学校基本調査', url: 'https://www.mext.go.jp/b_menu/toukei/chousa01/kihon/1267995.htm', remaining: '個々の学校の募集・入試情報は未確認（各学校・自治体の公式情報で確認してください）。' },
+  'スーパー': { overview: '食料品・日用品を販売する小売店です。', confirmed: '店舗数などの商業統計はe-Stat（政府統計の総合窓口）で確認できることを確認しました。', source: 'e-Stat 政府統計の総合窓口', url: 'https://www.e-stat.go.jp/', remaining: '個々の店舗一覧は未確認（公式の一括一覧がなく、民間施設の無断スクレイピングは行わないため）。' },
+  'コンビニ': { overview: '長時間営業する小規模小売店です。', confirmed: '店舗数などの商業統計はe-Stat（政府統計の総合窓口）で確認できることを確認しました。', source: 'e-Stat 政府統計の総合窓口', url: 'https://www.e-stat.go.jp/', remaining: '個々の店舗一覧・営業時間は未確認（公式の一括一覧がなく、民間施設の無断スクレイピングは行わないため）。' },
+  '飲食店': { overview: '食事を提供する店舗です。', confirmed: '厚生労働省が食品衛生に関する制度・情報を公式ページで公開していることを確認しました。営業許可は保健所が所管します。', source: '厚生労働省 食品衛生', url: 'https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/shokuhin/index.html', remaining: '個々の店舗一覧・営業状況は未確認（公式の一括一覧がなく、民間施設の無断スクレイピングは行わないため）。' },
+  '銀行・ATM': { overview: '預金・振込などの金融サービスを提供する金融機関と現金自動預払機です。', confirmed: '金融庁が免許・許可・登録等を受けている事業者一覧（銀行・信用金庫など）を公表していることを確認しました。', source: '金融庁 免許・許可・登録等を受けている事業者一覧', url: 'https://www.fsa.go.jp/menkyo/menkyo.html', remaining: '店舗・ATMの所在地と営業時間は未確認（各金融機関の公式情報で確認してください）。' },
+  '郵便局': { overview: '郵便・貯金・保険の窓口サービスを提供する施設です。', confirmed: '日本郵便の公式店舗検索で郵便局を検索できることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: '日本郵便 店舗・ATM検索', url: 'https://map.japanpost.jp/p/search/', remaining: '営業時間は局ごとに異なるため要確認です。' },
+  '公共施設': { overview: '公民館・コミュニティセンターなど住民が利用できる公的施設です。', confirmed: '総務省が地方自治に関する制度情報を公式ページで公開していることを確認しました。当サイトでは公民館・コミュニティセンターの実データを掲載しています。', source: '総務省 地方自治', url: 'https://www.soumu.go.jp/main_sosiki/jichi_gyousei/index.html', remaining: '利用料金・予約可否は施設ごとに異なるため要確認です。' },
+  '公民館・コミュニティセンター': { overview: '地域の集会・生涯学習などに使われる公共施設です。', confirmed: '総務省が地方自治に関する制度情報を公式ページで公開していることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: '総務省 地方自治', url: 'https://www.soumu.go.jp/main_sosiki/jichi_gyousei/index.html', remaining: '利用料金・予約可否は施設ごとに異なるため要確認です。' },
+  '図書館': { overview: '本の貸出・閲覧や調べものができる公共施設です。', confirmed: '国立国会図書館が全国の図書館と連携する中央図書館として公式情報を公開していることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: '国立国会図書館', url: 'https://www.ndl.go.jp/', remaining: '開館時間・休館日は館ごとに異なるため要確認です。' },
+  '公園': { overview: '散策・遊び・運動などに使える屋外の公共空間です。', confirmed: '環境省が国立公園などの自然公園に関する公式情報を公開していることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: '環境省 自然公園', url: 'https://www.env.go.jp/nature/nationalparks/', remaining: '設備・利用ルールは公園ごとに異なるため要確認です。' },
+  '行政窓口': { overview: '市区町村役場など行政手続きの窓口です。', confirmed: 'デジタル庁が行政手続きのデジタル化に関する公式情報を公開していることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: 'デジタル庁', url: 'https://www.digital.go.jp/', remaining: '手続きの要否・必要書類は自治体ごとに異なるため要確認です。制度適用可否の最終判断は行いません。' },
+  '避難所': { overview: '災害時に避難する場所です。切迫した危険から身を守る「指定緊急避難場所」と、一定期間避難生活をする「指定避難所」は区別されます。', confirmed: '国土地理院が指定緊急避難場所・指定避難所データを公開し、地理院地図で閲覧できることを確認しました。指定は市町村が行います。', source: '国土地理院 指定緊急避難場所・指定避難所データ', url: 'https://www.gsi.go.jp/bousaichiri/hinanbasho.html', remaining: '開設状況・空き状況は当サイトでは未確認（災害時は自治体の公式発表を優先してください）。' },
+  '公共交通施設': { overview: '鉄道駅・バス停など公共交通の乗り場です。', confirmed: '国土交通省が鉄道に関する制度・情報を公式ページで公開していることを確認しました。', source: '国土交通省 鉄道', url: 'https://www.mlit.go.jp/tetudo/index.html', remaining: '運行状況・時刻表・運賃は未確認（各事業者の公式情報で確認してください）。' },
+  '生活相談窓口': { overview: '消費生活や暮らしの困りごとを相談できる窓口です。', confirmed: '消費者庁「消費者ホットライン」は全国共通の電話番号188で最寄りの消費生活相談窓口につながることを確認しました。', source: '消費者庁 消費者ホットライン', url: 'https://www.caa.go.jp/policies/policy/local_cooperation/local_consumer_administration/hotline/', remaining: '相談内容に応じた専門窓口は分野ごとに異なるため、公式ページで確認してください。' },
+  '地域イベント': { overview: '祭り・催しなど地域で開催される行事です。', confirmed: '観光庁が観光に関する制度・情報を公式ページで公開していることを確認しました。', source: '観光庁', url: 'https://www.mlit.go.jp/kankocho/', remaining: '個々のイベントの開催日時・中止情報は未確認（主催者・自治体の公式発表で確認してください）。' },
+};
+
+function categoryInfoCard(category: string): HTMLElement[] {
+  const info = CATEGORY_INFO[category];
+  if (!info) return [el('p', '', '概要：未確認（公式情報の確認が済んでいないため）')];
+  const link = el('a', 'button secondary', '公式ページを開く');
+  link.href = info.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+  return [
+    el('p', '', `概要：${info.overview}`),
+    el('p', '', `確認した内容：${info.confirmed}`),
+    el('p', 'meta', `出典：${info.source}（${info.url}）／確認日：2026-12-20／確認状態：公式情報で確認`),
+    el('p', 'meta', info.remaining),
+    link,
+  ];
+}
+
 interface Bookmark { title: string; category: string; note: string }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
@@ -103,7 +145,7 @@ function sourceCards(): HTMLElement {
     const card = el('article', 'card');
     const link = el('a', 'button secondary', '公式ページを開く');
     link.href = source.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-    card.append(el('h3', '', source.name), el('p', '', source.note), el('p', 'meta', '取得状況：公式ページへのリンク（自動取得は利用条件確認後に段階実装）'), link);
+    card.append(el('h3', '', source.name), el('p', '', source.note), el('p', 'meta', `出典：${source.name}（${source.url}）／確認日：2026-12-20／確認状態：公式情報で確認。データの自動取得は利用条件を確認できたものから段階実装します。`), link);
     grid.append(card);
   }
   return grid;
@@ -228,15 +270,14 @@ function renderCategories(): void {
       link.href = `#/search?cat=${encodeURIComponent(cat)}`;
       card.append(el('h3', '', cat),
         el('p', '', `掲載 ${(meta.included[cat] ?? 0).toLocaleString()}件（取得 ${(meta.retrieved[cat] ?? 0).toLocaleString()}件から抽出）`),
-        el('p', 'meta', '営業状況・バリアフリー情報は要確認／未確認として表示します。'), link);
+        ...categoryInfoCard(cat), link);
       grid.append(card);
     }
-    const covered = new Set([...meta.categories, '公民館・コミュニティセンター']);
+    const covered = new Set(meta.categories);
     for (const category of CATEGORIES) {
-      if (covered.has(category) || category === '公共施設') continue;
+      if (covered.has(category)) continue;
       const card = el('article', 'card');
-      card.append(el('h3', '', category), el('p', '', '施設情報：未取得（公式ページで確認）'),
-        el('p', 'meta', '利用条件が確認できる公開データが見つかり次第、出典表示のうえで追加します。'));
+      card.append(el('h3', '', category), ...categoryInfoCard(category));
       grid.append(card);
     }
     page.append(attribution(meta));
@@ -299,16 +340,26 @@ function renderRegions(): void {
   root.replaceChildren(page);
   loadData().then(({ meta, facilities }) => {
     const counts = new Map<string, number>();
-    for (const f of facilities) if (f.pref) counts.set(f.pref, (counts.get(f.pref) ?? 0) + 1);
+    const byCat = new Map<string, Map<string, number>>();
+    for (const f of facilities) {
+      if (!f.pref) continue;
+      counts.set(f.pref, (counts.get(f.pref) ?? 0) + 1);
+      const m = byCat.get(f.pref) ?? new Map<string, number>();
+      m.set(f.category, (m.get(f.category) ?? 0) + 1);
+      byCat.set(f.pref, m);
+    }
     const draw = () => {
       list.replaceChildren();
       for (const pref of PREFECTURES.filter((p) => p.includes(search.value.trim()))) {
         const card = el('article', 'card');
         const link = el('a', 'button secondary', 'この都道府県の施設を見る');
         link.href = `#/search?pref=${encodeURIComponent(pref)}`;
+        const breakdown = [...(byCat.get(pref) ?? new Map<string, number>()).entries()]
+          .sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c} ${n.toLocaleString()}件`).join('／');
         card.append(el('h3', '', pref),
           el('p', '', `住所確認済みの掲載施設：${(counts.get(pref) ?? 0).toLocaleString()}件`),
-          el('p', 'meta', '医療・教育・買い物・交通情報の一部は未取得（公式ページで確認）'), link);
+          el('p', 'meta', breakdown ? `分類別内訳：${breakdown}` : '分類別内訳：住所確認済みの掲載施設がありません（住所登録のない施設は含まれません）'),
+          el('p', 'meta', '医療・教育・買い物・交通の施設情報は施設分類ページで公式情報の確認先を案内しています。'), link);
         list.append(card);
       }
       if (!list.children.length) list.append(el('p', '', '該当する都道府県がありません。'));
