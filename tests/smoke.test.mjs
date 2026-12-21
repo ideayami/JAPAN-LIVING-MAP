@@ -16,7 +16,7 @@ test('公開サイトにGit情報がない', () => {
 test('実データ（OSM/ODbL）が組み込まれている', () => {
   const meta = JSON.parse(readFileSync(new URL('../public/data/meta.json', import.meta.url), 'utf8'));
   assert.match(meta.license, /ODbL/);
-  assert.ok(meta.totalIncluded >= 25000, `掲載件数が少なすぎます: ${meta.totalIncluded}`);
+  assert.ok(meta.totalIncluded >= 34000, `掲載件数が少なすぎます: ${meta.totalIncluded}`);
   let total = 0;
   for (const f of meta.files) {
     const url = new URL(`../public/data/${f}`, import.meta.url);
@@ -30,7 +30,7 @@ test('実データ（OSM/ODbL）が組み込まれている', () => {
     total += rows.length;
   }
   assert.equal(total, meta.totalIncluded);
-  assert.ok(meta.categories.length >= 15, `分類が少なすぎます: ${meta.categories.length}`);
+  assert.ok(meta.categories.length >= 18, `分類が少なすぎます: ${meta.categories.length}`);
   assert.match(main, /OpenStreetMap contributors/);
 });
 test('ブックマーク保存・近い順・地域比較がある', () => {
@@ -38,4 +38,12 @@ test('ブックマーク保存・近い順・地域比較がある', () => {
   assert.match(main, /現在地から近い順/);
   assert.match(main, /保存・送信しません/);
   assert.match(main, /2つの都道府県を比較/);
+});
+
+test('介護福祉・警察・消防とCSV保存がある', () => {
+  assert.match(main, /介護・福祉施設/);
+  assert.match(main, /警察署・交番/);
+  assert.match(main, /消防署/);
+  assert.match(main, /絞り込み結果をCSVで保存/);
+  assert.match(main, /18分類/);
 });

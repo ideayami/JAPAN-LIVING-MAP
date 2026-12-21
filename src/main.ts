@@ -66,6 +66,9 @@ const CATEGORY_INFO: Record<string, CategoryInfo> = {
   '公共交通施設': { overview: '鉄道駅・バス停など公共交通の乗り場です。', confirmed: '国土交通省が鉄道に関する制度・情報を公式ページで公開していることを確認しました。当サイトではOpenStreetMap登録分の鉄道駅・バスターミナルの実データを掲載しています。', source: '国土交通省 鉄道', url: 'https://www.mlit.go.jp/tetudo/index.html', remaining: '運行状況・時刻表・運賃は未確認（各事業者の公式情報で確認してください）。' },
   '生活相談窓口': { overview: '消費生活や暮らしの困りごとを相談できる窓口です。', confirmed: '消費者庁「消費者ホットライン」は全国共通の電話番号188で最寄りの消費生活相談窓口につながることを確認しました。', source: '消費者庁 消費者ホットライン', url: 'https://www.caa.go.jp/policies/policy/local_cooperation/local_consumer_administration/hotline/', remaining: '相談内容に応じた専門窓口は分野ごとに異なるため、公式ページで確認してください。' },
   '地域イベント': { overview: '祭り・催しなど地域で開催される行事です。', confirmed: '観光庁が観光に関する制度・情報を公式ページで公開していることを確認しました。', source: '観光庁', url: 'https://www.mlit.go.jp/kankocho/', remaining: '個々のイベントの開催日時・中止情報は未確認（主催者・自治体の公式発表で確認してください）。' },
+  '介護・福祉施設': { overview: '高齢者・障害者・児童などを支援する福祉・介護関連施設です（OpenStreetMapのsocial_facility登録分）。', confirmed: '厚生労働省「介護サービス情報公表システム」で介護サービス事業所を、福祉医療機構「WAM NET」で福祉・保健・医療の事業者情報を確認できることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: '厚生労働省 介護サービスの情報公表制度／福祉医療機構 WAM NET', url: 'https://www.mhlw.go.jp/stf/kaigo-kouhyou.html', remaining: '空き状況・受け入れ可否は未確認（公式提供情報がないため）。介護認定や利用可否の判定は行いません。' },
+  '警察署・交番': { overview: '警察署・交番・駐在所など警察の施設です。緊急時は110番へ。', confirmed: '警察庁が警察に関する公式情報を公開していることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: '警察庁', url: 'https://www.npa.go.jp/', remaining: '窓口の受付時間・手続きは施設ごとに異なるため要確認です。緊急時は110番を優先してください。' },
+  '消防署': { overview: '消防署・出張所など消防の施設です。火災・救急の緊急時は119番へ。', confirmed: '総務省消防庁が消防に関する公式情報を公開していることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: '総務省消防庁', url: 'https://www.fdma.go.jp/', remaining: '窓口の受付時間・手続きは施設ごとに異なるため要確認です。緊急時は119番を優先してください。' },
 };
 
 function categoryInfoCard(category: string): HTMLElement[] {
@@ -214,7 +217,7 @@ function renderHome(): void {
   }).catch(() => { stats.replaceChildren(el('p', '', '実データの読み込みに失敗しました（未取得として扱います）。')); });
   const grid = el('div', 'card-grid');
   const cards: Array<[string, string, string]> = [
-    ['生活施設検索', '図書館・郵便局・スーパー・病院・学校など15分類を実データで検索。現在地から近い順表示とブックマーク保存に対応', '#/search'],
+    ['生活施設検索', '図書館・郵便局・スーパー・病院・学校・介護福祉・警察・消防など18分類を実データで検索。現在地から近い順表示とブックマーク保存に対応', '#/search'],
     ['施設分類一覧', '医療・教育・福祉・商業・行政', '#/categories'],
     ['ブックマーク', '気になる施設・地域を保存（このブラウザ内）', '#/bookmarks'],
     ['地域別生活プロファイル', '47都道府県の生活環境', '#/regions'],
@@ -235,7 +238,7 @@ function renderHome(): void {
 function renderSearch(params: URLSearchParams): void {
   const page = el('section', '');
   page.append(el('h1', '', '全国生活施設検索'), notice(),
-    el('p', '', '図書館・郵便局・公民館・行政窓口・公園・薬局・スーパー・コンビニ・飲食店・銀行・ATM・病院・診療所・歯科医院・保育園・幼稚園・学校・大学・公共交通施設の15分類の実データを、キーワード・分類・都道府県で絞り込めます。都道府県は住所に都道府県名が登録されている施設のみで絞り込めます（住所未確認の施設は都道府県指定時に表示されません）。診断・治療の判断は行いません。'));
+    el('p', '', '図書館・郵便局・公民館・行政窓口・公園・薬局・スーパー・コンビニ・飲食店・銀行・ATM・病院・診療所・歯科医院・保育園・幼稚園・学校・大学・公共交通施設・介護福祉・警察・消防の18分類の実データを、キーワード・分類・都道府県で絞り込めます。都道府県は住所に都道府県名が登録されている施設のみで絞り込めます（住所未確認の施設は都道府県指定時に表示されません）。診断・治療の判断は行いません。'));
   const controls = el('div', 'row');
   const search = el('input', 'input');
   search.placeholder = '施設名・住所で検索（例：図書館、札幌）';
@@ -259,7 +262,9 @@ function renderSearch(params: URLSearchParams): void {
   const list = el('div', 'card-grid');
   const more = el('button', 'button secondary', 'さらに表示');
   more.type = 'button';
-  controls.append(search, catSelect, prefSelect, sortSelect, locate);
+  const csv = el('button', 'button secondary', '絞り込み結果をCSVで保存');
+  csv.type = 'button';
+  controls.append(search, catSelect, prefSelect, sortSelect, locate, csv);
   page.append(controls, locateNote, count, list, more);
   root.replaceChildren(page);
 
@@ -297,6 +302,22 @@ function renderSearch(params: URLSearchParams): void {
       );
     });
     more.addEventListener('click', () => { shown += 60; draw(); });
+    csv.addEventListener('click', () => {
+      const q = search.value.trim();
+      const rows = facilities.filter((f) =>
+        (!catSelect.value || f.category === catSelect.value) &&
+        (!prefSelect.value || f.pref === prefSelect.value) &&
+        (!q || f.name.includes(q) || f.address.includes(q)));
+      const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+      const lines = ['名称,分類,都道府県,住所,緯度,経度,営業時間（OSM記載・要確認）,出典',
+        ...rows.map((f) => [f.name, f.category, f.pref || '未確認', f.address || '未確認', String(f.lat), String(f.lon), f.hours || '要確認', 'OpenStreetMap（ODbL 1.0）'].map(esc).join(','))];
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'japan-living-map-facilities.csv';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
     draw();
   }).catch(() => { count.textContent = '実データの読み込みに失敗しました（未取得として扱います）。'; more.style.display = 'none'; });
 }
