@@ -45,17 +45,17 @@ function loadData(): Promise<{ meta: DataMeta; facilities: Facility[] }> {
 // overview=概要、confirmed=公式ページで確認した内容、remaining=確認できず未確認として残す項目と理由。
 interface CategoryInfo { overview: string; confirmed: string; source: string; url: string; remaining: string }
 const CATEGORY_INFO: Record<string, CategoryInfo> = {
-  '病院・診療所': { overview: '病気・けがの診察や治療を受ける医療機関です。', confirmed: '厚生労働省「医療情報ネット（ナビイ）」で全国の病院・診療所を診療科目・場所・受付時間などの条件で検索できることを確認しました。', source: '厚生労働省 医療情報ネット（ナビイ）', url: 'https://www.iryou.teikyouseido.mhlw.go.jp', remaining: '当サイトへの施設一覧の取り込みは未確認（利用条件の確認が済んでいないため）。診断・治療の判断は行いません。' },
-  '歯科医院': { overview: '歯や口の診察・治療を受ける歯科医療機関です。', confirmed: '厚生労働省「医療情報ネット（ナビイ）」の検索対象に歯科診療所が含まれることを確認しました。', source: '厚生労働省 医療情報ネット（ナビイ）', url: 'https://www.iryou.teikyouseido.mhlw.go.jp', remaining: '当サイトへの施設一覧の取り込みは未確認（利用条件の確認が済んでいないため）。' },
+  '病院・診療所': { overview: '病気・けがの診察や治療を受ける医療機関です。', confirmed: '厚生労働省「医療情報ネット（ナビイ）」で全国の病院・診療所を診療科目・場所・受付時間などの条件で検索できることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: '厚生労働省 医療情報ネット（ナビイ）', url: 'https://www.iryou.teikyouseido.mhlw.go.jp', remaining: '診療時間・受付可否は施設ごとに異なるため要確認です。診断・治療の判断は行いません。' },
+  '歯科医院': { overview: '歯や口の診察・治療を受ける歯科医療機関です。', confirmed: '厚生労働省「医療情報ネット（ナビイ）」の検索対象に歯科診療所が含まれることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: '厚生労働省 医療情報ネット（ナビイ）', url: 'https://www.iryou.teikyouseido.mhlw.go.jp', remaining: '診療時間・予約可否は施設ごとに異なるため要確認です。' },
   '薬局': { overview: '処方箋による調剤や医薬品の販売を行う施設です。', confirmed: '厚生労働省「医療情報ネット（ナビイ）」で薬局も検索できることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: '厚生労働省 医療情報ネット（ナビイ）', url: 'https://www.iryou.teikyouseido.mhlw.go.jp', remaining: '営業時間・在庫は施設ごとに異なるため要確認です。' },
   '介護施設': { overview: '介護保険サービスを提供する事業所・施設です。', confirmed: '厚生労働省「介護サービス情報公表システム」で全国の介護サービス事業所のサービス内容などを検索・閲覧できることを確認しました。', source: '厚生労働省 介護サービスの情報公表制度', url: 'https://www.mhlw.go.jp/stf/kaigo-kouhyou.html', remaining: '空き状況・受け入れ可否は当サイトでは未確認（公式提供情報がないため）。介護認定の判定は行いません。' },
   '福祉施設': { overview: '高齢者・障害者・児童などを支援する福祉サービス事業所です。', confirmed: '独立行政法人福祉医療機構「WAM NET」が福祉・保健・医療の総合情報サイトとして事業者情報を提供していることを確認しました。', source: '福祉医療機構 WAM NET', url: 'https://www.wam.go.jp/', remaining: '当サイトへの施設一覧の取り込みは未確認（利用条件の確認が済んでいないため）。' },
-  '保育園・幼稚園': { overview: '就学前の子どもの保育・教育を行う施設です。', confirmed: 'こども家庭庁が保育に関する制度・施策の情報を公式ページで公開していることを確認しました。入園申込みは市区町村が窓口です。', source: 'こども家庭庁 保育', url: 'https://www.cfa.go.jp/policies/hoiku', remaining: '空き状況・入園可否は自治体ごとに異なるため未確認（お住まいの市区町村で確認してください）。' },
-  '学校・大学': { overview: '小学校から大学までの教育機関です。', confirmed: '文部科学省「学校基本調査」が学校数・在学者数などの全国統計を公表していることを確認しました。', source: '文部科学省 学校基本調査', url: 'https://www.mext.go.jp/b_menu/toukei/chousa01/kihon/1267995.htm', remaining: '個々の学校の募集・入試情報は未確認（各学校・自治体の公式情報で確認してください）。' },
-  'スーパー': { overview: '食料品・日用品を販売する小売店です。', confirmed: '店舗数などの商業統計はe-Stat（政府統計の総合窓口）で確認できることを確認しました。', source: 'e-Stat 政府統計の総合窓口', url: 'https://www.e-stat.go.jp/', remaining: '個々の店舗一覧は未確認（公式の一括一覧がなく、民間施設の無断スクレイピングは行わないため）。' },
-  'コンビニ': { overview: '長時間営業する小規模小売店です。', confirmed: '店舗数などの商業統計はe-Stat（政府統計の総合窓口）で確認できることを確認しました。', source: 'e-Stat 政府統計の総合窓口', url: 'https://www.e-stat.go.jp/', remaining: '個々の店舗一覧・営業時間は未確認（公式の一括一覧がなく、民間施設の無断スクレイピングは行わないため）。' },
-  '飲食店': { overview: '食事を提供する店舗です。', confirmed: '厚生労働省が食品衛生に関する制度・情報を公式ページで公開していることを確認しました。営業許可は保健所が所管します。', source: '厚生労働省 食品衛生', url: 'https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/shokuhin/index.html', remaining: '個々の店舗一覧・営業状況は未確認（公式の一括一覧がなく、民間施設の無断スクレイピングは行わないため）。' },
-  '銀行・ATM': { overview: '預金・振込などの金融サービスを提供する金融機関と現金自動預払機です。', confirmed: '金融庁が免許・許可・登録等を受けている事業者一覧（銀行・信用金庫など）を公表していることを確認しました。', source: '金融庁 免許・許可・登録等を受けている事業者一覧', url: 'https://www.fsa.go.jp/menkyo/menkyo.html', remaining: '店舗・ATMの所在地と営業時間は未確認（各金融機関の公式情報で確認してください）。' },
+  '保育園・幼稚園': { overview: '就学前の子どもの保育・教育を行う施設です。', confirmed: 'こども家庭庁が保育に関する制度・施策の情報を公式ページで公開していることを確認しました。入園申込みは市区町村が窓口です。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: 'こども家庭庁 保育', url: 'https://www.cfa.go.jp/policies/hoiku', remaining: '空き状況・入園可否は自治体ごとに異なるため未確認（お住まいの市区町村で確認してください）。' },
+  '学校・大学': { overview: '小学校から大学までの教育機関です。', confirmed: '文部科学省「学校基本調査」が学校数・在学者数などの全国統計を公表していることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: '文部科学省 学校基本調査', url: 'https://www.mext.go.jp/b_menu/toukei/chousa01/kihon/1267995.htm', remaining: '個々の学校の募集・入試情報は未確認（各学校・自治体の公式情報で確認してください）。' },
+  'スーパー': { overview: '食料品・日用品を販売する小売店です。', confirmed: '店舗数などの商業統計はe-Stat（政府統計の総合窓口）で確認できることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: 'e-Stat 政府統計の総合窓口', url: 'https://www.e-stat.go.jp/', remaining: '営業時間・営業状況は店舗ごとに異なるため要確認です。' },
+  'コンビニ': { overview: '長時間営業する小規模小売店です。', confirmed: '店舗数などの商業統計はe-Stat（政府統計の総合窓口）で確認できることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: 'e-Stat 政府統計の総合窓口', url: 'https://www.e-stat.go.jp/', remaining: '営業時間・営業状況は店舗ごとに異なるため要確認です。' },
+  '飲食店': { overview: '食事を提供する店舗です。', confirmed: '厚生労働省が食品衛生に関する制度・情報を公式ページで公開していることを確認しました。営業許可は保健所が所管します。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: '厚生労働省 食品衛生', url: 'https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/shokuhin/index.html', remaining: '営業時間・営業状況・メニューは店舗ごとに異なるため要確認です。' },
+  '銀行・ATM': { overview: '預金・振込などの金融サービスを提供する金融機関と現金自動預払機です。', confirmed: '金融庁が免許・許可・登録等を受けている事業者一覧（銀行・信用金庫など）を公表していることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: '金融庁 免許・許可・登録等を受けている事業者一覧', url: 'https://www.fsa.go.jp/menkyo/menkyo.html', remaining: '店舗・ATMの営業時間と利用可能サービスは要確認です。' },
   '郵便局': { overview: '郵便・貯金・保険の窓口サービスを提供する施設です。', confirmed: '日本郵便の公式店舗検索で郵便局を検索できることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: '日本郵便 店舗・ATM検索', url: 'https://map.japanpost.jp/p/search/', remaining: '営業時間は局ごとに異なるため要確認です。' },
   '公共施設': { overview: '公民館・コミュニティセンターなど住民が利用できる公的施設です。', confirmed: '総務省が地方自治に関する制度情報を公式ページで公開していることを確認しました。当サイトでは公民館・コミュニティセンターの実データを掲載しています。', source: '総務省 地方自治', url: 'https://www.soumu.go.jp/main_sosiki/jichi_gyousei/index.html', remaining: '利用料金・予約可否は施設ごとに異なるため要確認です。' },
   '公民館・コミュニティセンター': { overview: '地域の集会・生涯学習などに使われる公共施設です。', confirmed: '総務省が地方自治に関する制度情報を公式ページで公開していることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: '総務省 地方自治', url: 'https://www.soumu.go.jp/main_sosiki/jichi_gyousei/index.html', remaining: '利用料金・予約可否は施設ごとに異なるため要確認です。' },
@@ -63,7 +63,7 @@ const CATEGORY_INFO: Record<string, CategoryInfo> = {
   '公園': { overview: '散策・遊び・運動などに使える屋外の公共空間です。', confirmed: '環境省が国立公園などの自然公園に関する公式情報を公開していることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: '環境省 自然公園', url: 'https://www.env.go.jp/nature/nationalparks/', remaining: '設備・利用ルールは公園ごとに異なるため要確認です。' },
   '行政窓口': { overview: '市区町村役場など行政手続きの窓口です。', confirmed: 'デジタル庁が行政手続きのデジタル化に関する公式情報を公開していることを確認しました。当サイトではOpenStreetMap登録分の実データを掲載しています。', source: 'デジタル庁', url: 'https://www.digital.go.jp/', remaining: '手続きの要否・必要書類は自治体ごとに異なるため要確認です。制度適用可否の最終判断は行いません。' },
   '避難所': { overview: '災害時に避難する場所です。切迫した危険から身を守る「指定緊急避難場所」と、一定期間避難生活をする「指定避難所」は区別されます。', confirmed: '国土地理院が指定緊急避難場所・指定避難所データを公開し、地理院地図で閲覧できることを確認しました。指定は市町村が行います。', source: '国土地理院 指定緊急避難場所・指定避難所データ', url: 'https://www.gsi.go.jp/bousaichiri/hinanbasho.html', remaining: '開設状況・空き状況は当サイトでは未確認（災害時は自治体の公式発表を優先してください）。' },
-  '公共交通施設': { overview: '鉄道駅・バス停など公共交通の乗り場です。', confirmed: '国土交通省が鉄道に関する制度・情報を公式ページで公開していることを確認しました。', source: '国土交通省 鉄道', url: 'https://www.mlit.go.jp/tetudo/index.html', remaining: '運行状況・時刻表・運賃は未確認（各事業者の公式情報で確認してください）。' },
+  '公共交通施設': { overview: '鉄道駅・バス停など公共交通の乗り場です。', confirmed: '国土交通省が鉄道に関する制度・情報を公式ページで公開していることを確認しました。当サイトではOpenStreetMap登録分の鉄道駅・バスターミナルの実データを掲載しています。', source: '国土交通省 鉄道', url: 'https://www.mlit.go.jp/tetudo/index.html', remaining: '運行状況・時刻表・運賃は未確認（各事業者の公式情報で確認してください）。' },
   '生活相談窓口': { overview: '消費生活や暮らしの困りごとを相談できる窓口です。', confirmed: '消費者庁「消費者ホットライン」は全国共通の電話番号188で最寄りの消費生活相談窓口につながることを確認しました。', source: '消費者庁 消費者ホットライン', url: 'https://www.caa.go.jp/policies/policy/local_cooperation/local_consumer_administration/hotline/', remaining: '相談内容に応じた専門窓口は分野ごとに異なるため、公式ページで確認してください。' },
   '地域イベント': { overview: '祭り・催しなど地域で開催される行事です。', confirmed: '観光庁が観光に関する制度・情報を公式ページで公開していることを確認しました。', source: '観光庁', url: 'https://www.mlit.go.jp/kankocho/', remaining: '個々のイベントの開催日時・中止情報は未確認（主催者・自治体の公式発表で確認してください）。' },
 };
@@ -82,7 +82,7 @@ function categoryInfoCard(category: string): HTMLElement[] {
   ];
 }
 
-interface Bookmark { title: string; category: string; note: string }
+interface Bookmark { title: string; category: string; note: string; osm?: string }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -151,20 +151,45 @@ function sourceCards(): HTMLElement {
   return grid;
 }
 
-function facilityCard(f: Facility): HTMLElement {
+function facilityCard(f: Facility, distanceKm?: number): HTMLElement {
   const card = el('article', 'card');
   const map = el('a', 'button secondary', '地図で見る（OpenStreetMap）');
   map.href = `https://www.openstreetmap.org/${f.osm}`;
   map.target = '_blank'; map.rel = 'noopener noreferrer';
+  const save = el('button', 'button secondary', '');
+  save.type = 'button';
+  const refreshSave = () => {
+    const saved = loadBookmarks().some((b) => b.osm === f.osm);
+    save.textContent = saved ? 'ブックマーク保存済み' : 'ブックマークに保存';
+    save.disabled = saved;
+  };
+  save.addEventListener('click', () => {
+    const items = loadBookmarks();
+    if (!items.some((b) => b.osm === f.osm)) {
+      items.unshift({ title: f.name, category: f.category, note: f.address || '住所：未確認', osm: f.osm });
+      localStorage.setItem('japan-living-map:bookmarks', JSON.stringify(items));
+    }
+    refreshSave();
+  });
+  refreshSave();
+  const actions = el('div', 'row');
+  actions.append(map, save);
   card.append(
     el('h3', '', f.name),
     el('p', 'meta', `分類：${f.category}`),
     el('p', '', f.address ? `住所：${f.address}` : '住所：未確認（出典データに住所登録なし）'),
     el('p', 'meta', f.hours ? `営業時間（OSM記載・要確認）：${f.hours}` : '営業時間：要確認（出典データに登録なし）'),
     el('p', 'meta', `営業状況：要確認／位置：${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}`),
-    map,
   );
+  if (distanceKm !== undefined) card.append(el('p', 'meta', `現在地からの直線距離（目安）：約${distanceKm < 10 ? distanceKm.toFixed(1) : Math.round(distanceKm).toLocaleString()}km`));
+  card.append(actions);
   return card;
+}
+
+function distanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lon2 - lon1) / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 function renderHome(): void {
@@ -189,7 +214,7 @@ function renderHome(): void {
   }).catch(() => { stats.replaceChildren(el('p', '', '実データの読み込みに失敗しました（未取得として扱います）。')); });
   const grid = el('div', 'card-grid');
   const cards: Array<[string, string, string]> = [
-    ['生活施設検索', '図書館・郵便局・公民館・行政窓口・公園・薬局を実データで検索', '#/search'],
+    ['生活施設検索', '図書館・郵便局・スーパー・病院・学校など15分類を実データで検索。現在地から近い順表示とブックマーク保存に対応', '#/search'],
     ['施設分類一覧', '医療・教育・福祉・商業・行政', '#/categories'],
     ['ブックマーク', '気になる施設・地域を保存（このブラウザ内）', '#/bookmarks'],
     ['地域別生活プロファイル', '47都道府県の生活環境', '#/regions'],
@@ -210,7 +235,7 @@ function renderHome(): void {
 function renderSearch(params: URLSearchParams): void {
   const page = el('section', '');
   page.append(el('h1', '', '全国生活施設検索'), notice(),
-    el('p', '', '図書館・郵便局・公民館・コミュニティセンター・行政窓口・公園・薬局の実データを、キーワード・分類・都道府県で絞り込めます。都道府県は住所に都道府県名が登録されている施設のみで絞り込めます（住所未確認の施設は都道府県指定時に表示されません）。診断・治療の判断は行いません。'));
+    el('p', '', '図書館・郵便局・公民館・行政窓口・公園・薬局・スーパー・コンビニ・飲食店・銀行・ATM・病院・診療所・歯科医院・保育園・幼稚園・学校・大学・公共交通施設の15分類の実データを、キーワード・分類・都道府県で絞り込めます。都道府県は住所に都道府県名が登録されている施設のみで絞り込めます（住所未確認の施設は都道府県指定時に表示されません）。診断・治療の判断は行いません。'));
   const controls = el('div', 'row');
   const search = el('input', 'input');
   search.placeholder = '施設名・住所で検索（例：図書館、札幌）';
@@ -222,12 +247,20 @@ function renderSearch(params: URLSearchParams): void {
   const allPref = el('option', '', '都道府県：すべて'); allPref.value = ''; prefSelect.append(allPref);
   for (const p of PREFECTURES) { const o = el('option', '', p); o.value = p; prefSelect.append(o); }
   prefSelect.value = params.get('pref') ?? '';
+  const sortSelect = el('select', 'input');
+  sortSelect.setAttribute('aria-label', '並び順');
+  for (const [value, label] of [['default', '並び順：標準'], ['name', '並び順：名称順'], ['near', '並び順：現在地から近い順']] as const) {
+    const o = el('option', '', label); o.value = value; sortSelect.append(o);
+  }
+  const locate = el('button', 'button secondary', '現在地から近い順に表示');
+  locate.type = 'button';
+  const locateNote = el('p', 'meta', '現在地はボタンを押したときだけ取得し、保存・送信しません。距離は直線距離の目安です。');
   const count = el('p', 'meta', '実データを読み込み中…');
   const list = el('div', 'card-grid');
   const more = el('button', 'button secondary', 'さらに表示');
   more.type = 'button';
-  controls.append(search, catSelect, prefSelect);
-  page.append(controls, count, list, more);
+  controls.append(search, catSelect, prefSelect, sortSelect, locate);
+  page.append(controls, locateNote, count, list, more);
   root.replaceChildren(page);
 
   loadData().then(({ meta, facilities }) => {
@@ -236,20 +269,33 @@ function renderSearch(params: URLSearchParams): void {
     catSelect.value = params.get('cat') ?? '';
     page.append(attribution(meta));
     let shown = 60;
+    let origin: { lat: number; lon: number } | null = null;
     const draw = () => {
       const q = search.value.trim();
       const filtered = facilities.filter((f) =>
         (!catSelect.value || f.category === catSelect.value) &&
         (!prefSelect.value || f.pref === prefSelect.value) &&
         (!q || f.name.includes(q) || f.address.includes(q)));
+      if (sortSelect.value === 'name') filtered.sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+      if (sortSelect.value === 'near' && origin) filtered.sort((a, b) => distanceKm(origin!.lat, origin!.lon, a.lat, a.lon) - distanceKm(origin!.lat, origin!.lon, b.lat, b.lon));
       count.textContent = `該当 ${filtered.length.toLocaleString()}件（掲載 ${facilities.length.toLocaleString()}件中）／${Math.min(shown, filtered.length)}件を表示中`;
-      list.replaceChildren(...filtered.slice(0, shown).map(facilityCard));
+      list.replaceChildren(...filtered.slice(0, shown).map((f) => facilityCard(f, sortSelect.value === 'near' && origin ? distanceKm(origin.lat, origin.lon, f.lat, f.lon) : undefined)));
       if (!filtered.length) list.append(el('p', '', '該当する施設がありません。条件を変えてお試しください。'));
       more.style.display = filtered.length > shown ? '' : 'none';
     };
     search.addEventListener('input', () => { shown = 60; draw(); });
     catSelect.addEventListener('change', () => { shown = 60; draw(); });
     prefSelect.addEventListener('change', () => { shown = 60; draw(); });
+    sortSelect.addEventListener('change', () => { shown = 60; draw(); });
+    locate.addEventListener('click', () => {
+      if (!navigator.geolocation) { locateNote.textContent = 'このブラウザでは現在地を取得できません（未取得として扱います）。'; return; }
+      locateNote.textContent = '現在地を取得中…（保存・送信しません）';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => { origin = { lat: pos.coords.latitude, lon: pos.coords.longitude }; sortSelect.value = 'near'; shown = 60; locateNote.textContent = '現在地から近い順（直線距離の目安）で表示しています。現在地は保存・送信していません。'; draw(); },
+        () => { locateNote.textContent = '現在地を取得できませんでした（許可されなかったか取得失敗。未取得として扱います）。'; },
+        { timeout: 10000 },
+      );
+    });
     more.addEventListener('click', () => { shown += 60; draw(); });
     draw();
   }).catch(() => { count.textContent = '実データの読み込みに失敗しました（未取得として扱います）。'; more.style.display = 'none'; });
@@ -334,9 +380,23 @@ function renderRegions(): void {
   const search = el('input', 'input');
   search.placeholder = '都道府県名で検索';
   search.setAttribute('aria-label', '都道府県名で検索');
+  const compareCard = el('div', 'card');
+  compareCard.append(el('h3', '', '2つの都道府県を比較'),
+    el('p', 'meta', '住所確認済みの掲載施設の分類別件数を並べて比べます。掲載は抽出データのため、施設の多さや住みやすさの評価ではありません。'));
+  const compareRow = el('div', 'row');
+  const prefA = el('select', 'input'); prefA.setAttribute('aria-label', '比較する都道府県A');
+  const prefB = el('select', 'input'); prefB.setAttribute('aria-label', '比較する都道府県B');
+  for (const p of PREFECTURES) {
+    const oa = el('option', '', p); oa.value = p; prefA.append(oa);
+    const ob = el('option', '', p); ob.value = p; prefB.append(ob);
+  }
+  prefA.value = '東京都'; prefB.value = '大阪府';
+  const compareResult = el('div', '');
+  compareRow.append(prefA, prefB);
+  compareCard.append(compareRow, compareResult);
   const list = el('div', 'card-grid');
   list.append(el('p', 'meta', '実データを読み込み中…'));
-  page.append(search, list);
+  page.append(search, compareCard, list);
   root.replaceChildren(page);
   loadData().then(({ meta, facilities }) => {
     const counts = new Map<string, number>();
@@ -364,6 +424,28 @@ function renderRegions(): void {
       }
       if (!list.children.length) list.append(el('p', '', '該当する都道府県がありません。'));
     };
+    const drawCompare = () => {
+      const table = el('table', 'data-table');
+      const head = el('tr', '');
+      head.append(el('th', '', '分類'), el('th', '', prefA.value), el('th', '', prefB.value));
+      table.append(head);
+      const totalRow = el('tr', '');
+      totalRow.append(el('td', '', '住所確認済み掲載施設 合計'),
+        el('td', '', (counts.get(prefA.value) ?? 0).toLocaleString()),
+        el('td', '', (counts.get(prefB.value) ?? 0).toLocaleString()));
+      table.append(totalRow);
+      for (const cat of meta.categories) {
+        const row = el('tr', '');
+        row.append(el('td', '', cat),
+          el('td', '', (byCat.get(prefA.value)?.get(cat) ?? 0).toLocaleString()),
+          el('td', '', (byCat.get(prefB.value)?.get(cat) ?? 0).toLocaleString()));
+        table.append(row);
+      }
+      compareResult.replaceChildren(table);
+    };
+    prefA.addEventListener('change', drawCompare);
+    prefB.addEventListener('change', drawCompare);
+    drawCompare();
     search.addEventListener('input', draw);
     draw();
     page.append(attribution(meta));
