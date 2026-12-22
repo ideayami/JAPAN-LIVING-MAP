@@ -56,3 +56,13 @@ test('暮らしの案内・検索フィルタ・ブックマークCSVがある',
   assert.match(main, /住所の記載がある施設のみ/);
   assert.match(main, /ブックマークをCSVで保存/);
 });
+
+test('検索リンク共有・案内の都道府県連携・比較差分CSVがある', () => {
+  assert.match(main, /検索リンクをコピー/);
+  assert.match(main, /現在地は含まれません/);
+  assert.match(main, /条件をクリア/);
+  assert.match(main, /案内をキーワードで絞り込み/);
+  assert.match(main, /施設検索にもその都道府県が引き継がれます/);
+  assert.match(main, /比較結果をCSVで保存/);
+  assert.match(main, /住みやすさの評価ではありません/);
+});
