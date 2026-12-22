@@ -102,6 +102,7 @@ app.innerHTML = `
         <a href="#/">トップ</a>
         <a href="#/search">生活施設検索</a>
         <a href="#/categories">施設分類</a>
+        <a href="#/guide">暮らしの案内</a>
         <a href="#/bookmarks">ブックマーク</a>
         <a href="#/regions">地域別</a>
         <a href="#/sources">データソース</a>
@@ -218,6 +219,7 @@ function renderHome(): void {
   const grid = el('div', 'card-grid');
   const cards: Array<[string, string, string]> = [
     ['生活施設検索', '図書館・郵便局・スーパー・病院・学校・介護福祉・警察・消防など18分類を実データで検索。現在地から近い順表示とブックマーク保存に対応', '#/search'],
+    ['暮らしの案内', '引越し・子育て・医療・介護など目的別に、探す施設分類と公式確認先を案内（ルールベース案内）', '#/guide'],
     ['施設分類一覧', '医療・教育・福祉・商業・行政', '#/categories'],
     ['ブックマーク', '気になる施設・地域を保存（このブラウザ内）', '#/bookmarks'],
     ['地域別生活プロファイル', '47都道府県の生活環境', '#/regions'],
@@ -264,8 +266,14 @@ function renderSearch(params: URLSearchParams): void {
   more.type = 'button';
   const csv = el('button', 'button secondary', '絞り込み結果をCSVで保存');
   csv.type = 'button';
+  const hoursOnly = el('input', ''); hoursOnly.type = 'checkbox'; hoursOnly.id = 'hours-only';
+  const hoursLabel = el('label', 'meta', '営業時間の記載がある施設のみ'); hoursLabel.htmlFor = 'hours-only';
+  const addrOnly = el('input', ''); addrOnly.type = 'checkbox'; addrOnly.id = 'addr-only';
+  const addrLabel = el('label', 'meta', '住所の記載がある施設のみ'); addrLabel.htmlFor = 'addr-only';
+  const filterRow = el('div', 'row');
+  filterRow.append(hoursOnly, hoursLabel, addrOnly, addrLabel);
   controls.append(search, catSelect, prefSelect, sortSelect, locate, csv);
-  page.append(controls, locateNote, count, list, more);
+  page.append(controls, filterRow, locateNote, count, list, more);
   root.replaceChildren(page);
 
   loadData().then(({ meta, facilities }) => {
@@ -280,7 +288,9 @@ function renderSearch(params: URLSearchParams): void {
       const filtered = facilities.filter((f) =>
         (!catSelect.value || f.category === catSelect.value) &&
         (!prefSelect.value || f.pref === prefSelect.value) &&
-        (!q || f.name.includes(q) || f.address.includes(q)));
+        (!q || f.name.includes(q) || f.address.includes(q)) &&
+        (!hoursOnly.checked || Boolean(f.hours)) &&
+        (!addrOnly.checked || Boolean(f.address)));
       if (sortSelect.value === 'name') filtered.sort((a, b) => a.name.localeCompare(b.name, 'ja'));
       if (sortSelect.value === 'near' && origin) filtered.sort((a, b) => distanceKm(origin!.lat, origin!.lon, a.lat, a.lon) - distanceKm(origin!.lat, origin!.lon, b.lat, b.lon));
       count.textContent = `該当 ${filtered.length.toLocaleString()}件（掲載 ${facilities.length.toLocaleString()}件中）／${Math.min(shown, filtered.length)}件を表示中`;
@@ -301,13 +311,17 @@ function renderSearch(params: URLSearchParams): void {
         { timeout: 10000 },
       );
     });
+    hoursOnly.addEventListener('change', () => { shown = 60; draw(); });
+    addrOnly.addEventListener('change', () => { shown = 60; draw(); });
     more.addEventListener('click', () => { shown += 60; draw(); });
     csv.addEventListener('click', () => {
       const q = search.value.trim();
       const rows = facilities.filter((f) =>
         (!catSelect.value || f.category === catSelect.value) &&
         (!prefSelect.value || f.pref === prefSelect.value) &&
-        (!q || f.name.includes(q) || f.address.includes(q)));
+        (!q || f.name.includes(q) || f.address.includes(q)) &&
+        (!hoursOnly.checked || Boolean(f.hours)) &&
+        (!addrOnly.checked || Boolean(f.address)));
       const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
       const lines = ['名称,分類,都道府県,住所,緯度,経度,営業時間（OSM記載・要確認）,出典',
         ...rows.map((f) => [f.name, f.category, f.pref || '未確認', f.address || '未確認', String(f.lat), String(f.lon), f.hours || '要確認', 'OpenStreetMap（ODbL 1.0）'].map(esc).join(','))];
@@ -390,7 +404,19 @@ function renderBookmarks(): void {
     draw();
     form.reset();
   });
-  page.append(card, form);
+  const exportCsv = el('button', 'button secondary', 'ブックマークをCSVで保存');
+  exportCsv.type = 'button';
+  exportCsv.addEventListener('click', () => {
+    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const lines = ['名称,分類,メモ', ...items.map((i) => [i.title, i.category, i.note].map(esc).join(','))];
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'japan-living-map-bookmarks.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  page.append(card, form, exportCsv);
   root.replaceChildren(page);
 }
 
@@ -473,6 +499,40 @@ function renderRegions(): void {
   }).catch(() => { list.replaceChildren(el('p', '', '実データの読み込みに失敗しました（未取得として扱います）。')); });
 }
 
+// 暮らしの案内：有料AIを使わないルールベース案内。目的別に探す分類と公式確認先を示す。
+// 診断・治療判断や制度適用可否の最終判断は行わない。
+const GUIDE_TOPICS: Array<{ title: string; text: string; categories: string[]; official: string; url: string }> = [
+  { title: '引越し・新しい地域で暮らす', text: '行政手続きの窓口、買い物、郵便・金融の場所を先に確認すると暮らしの土台が整います。転入届などの要否・期限は自治体ごとに異なるため要確認です。', categories: ['行政窓口', 'スーパー', '郵便局', '銀行・ATM', '公共交通施設'], official: 'デジタル庁', url: 'https://www.digital.go.jp/' },
+  { title: '子育て・保育・学校', text: '保育園・幼稚園と学校・大学の場所を探せます。空き状況・入園可否は未確認で、お住まいの市区町村が申込み窓口です。', categories: ['保育園・幼稚園', '学校・大学', '公園', '図書館'], official: 'こども家庭庁 保育', url: 'https://www.cfa.go.jp/policies/hoiku' },
+  { title: '医療・薬を探す', text: '病院・診療所、歯科医院、薬局を探せます。診療時間・受付可否は要確認です。診断・治療の判断は行いません。緊急時は119番へ。', categories: ['病院・診療所', '歯科医院', '薬局'], official: '厚生労働省 医療情報ネット（ナビイ）', url: 'https://www.iryou.teikyouseido.mhlw.go.jp' },
+  { title: '介護・福祉の相談先を探す', text: '介護・福祉施設の場所を探せます。空き状況・受け入れ可否は未確認で、介護認定や利用可否の判定は行いません。', categories: ['介護・福祉施設', '行政窓口'], official: '厚生労働省 介護サービスの情報公表制度', url: 'https://www.mhlw.go.jp/stf/kaigo-kouhyou.html' },
+  { title: '買い物・食事・日常の用事', text: 'スーパー、コンビニ、飲食店、銀行・ATM、郵便局を探せます。営業時間・営業状況は店舗ごとに異なるため要確認です。', categories: ['スーパー', 'コンビニ', '飲食店', '銀行・ATM', '郵便局'], official: 'e-Stat 政府統計の総合窓口', url: 'https://www.e-stat.go.jp/' },
+  { title: '困りごとの相談・安全', text: '消費生活の相談は消費者ホットライン188、緊急時は警察110番・消防119番を優先してください。警察署・交番、消防署の場所も探せます。', categories: ['警察署・交番', '消防署', '行政窓口'], official: '消費者庁 消費者ホットライン', url: 'https://www.caa.go.jp/policies/policy/local_cooperation/local_consumer_administration/hotline/' },
+];
+
+function renderGuide(): void {
+  const page = el('section', '');
+  page.append(el('h1', '', '暮らしの案内'), notice(),
+    el('p', '', '目的を選ぶと、探すとよい施設分類と公式の確認先を案内します。これは有料AIを使わないルールベース案内です。診断・治療の判断や、制度が適用されるかどうかの最終判断は行いません。営業状況は推測せず要確認と表示します。'));
+  const grid = el('div', 'card-grid');
+  for (const topic of GUIDE_TOPICS) {
+    const card = el('article', 'card');
+    card.append(el('h3', '', topic.title), el('p', '', topic.text));
+    const row = el('div', 'row');
+    for (const cat of topic.categories) {
+      const link = el('a', 'button secondary', `${cat}を探す`);
+      link.href = `#/search?cat=${encodeURIComponent(cat)}`;
+      row.append(link);
+    }
+    const official = el('a', 'button secondary', `公式確認先：${topic.official}`);
+    official.href = topic.url; official.target = '_blank'; official.rel = 'noopener noreferrer';
+    card.append(row, el('p', 'meta', `出典：${topic.official}（${topic.url}）／確認状態：公式情報で確認`), official);
+    grid.append(card);
+  }
+  page.append(grid);
+  root.replaceChildren(page);
+}
+
 function renderSources(): void {
   const page = el('section', '');
   page.append(el('h1', '', 'データソース・更新状況'), notice(),
@@ -515,6 +575,7 @@ function route(): void {
   else if (path.startsWith('#/categories')) renderCategories();
   else if (path.startsWith('#/bookmarks')) renderBookmarks();
   else if (path.startsWith('#/regions')) renderRegions();
+  else if (path.startsWith('#/guide')) renderGuide();
   else if (path.startsWith('#/sources')) renderSources();
   else if (path.startsWith('#/about')) renderAbout();
   else renderHome();

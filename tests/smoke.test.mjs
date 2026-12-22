@@ -47,3 +47,12 @@ test('介護福祉・警察・消防とCSV保存がある', () => {
   assert.match(main, /絞り込み結果をCSVで保存/);
   assert.match(main, /18分類/);
 });
+
+test('暮らしの案内・検索フィルタ・ブックマークCSVがある', () => {
+  assert.match(main, /暮らしの案内/);
+  assert.match(main, /ルールベース案内/);
+  assert.match(main, /消費者ホットライン188|消費者ホットライン/);
+  assert.match(main, /営業時間の記載がある施設のみ/);
+  assert.match(main, /住所の記載がある施設のみ/);
+  assert.match(main, /ブックマークをCSVで保存/);
+});
