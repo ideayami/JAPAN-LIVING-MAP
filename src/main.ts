@@ -245,6 +245,7 @@ function renderSearch(params: URLSearchParams): void {
   const search = el('input', 'input');
   search.placeholder = '施設名・住所で検索（例：図書館、札幌）';
   search.setAttribute('aria-label', '施設名・住所で検索');
+  search.value = params.get('q') ?? '';
   const catSelect = el('select', 'input');
   catSelect.setAttribute('aria-label', '分類で絞り込み');
   const prefSelect = el('select', 'input');
@@ -266,14 +267,21 @@ function renderSearch(params: URLSearchParams): void {
   more.type = 'button';
   const csv = el('button', 'button secondary', '絞り込み結果をCSVで保存');
   csv.type = 'button';
+  const copyLink = el('button', 'button secondary', '検索リンクをコピー');
+  copyLink.type = 'button';
+  const clearFilters = el('button', 'button secondary', '条件をクリア');
+  clearFilters.type = 'button';
+  const copyNote = el('p', 'meta', '');
   const hoursOnly = el('input', ''); hoursOnly.type = 'checkbox'; hoursOnly.id = 'hours-only';
+  hoursOnly.checked = params.get('hours') === '1';
   const hoursLabel = el('label', 'meta', '営業時間の記載がある施設のみ'); hoursLabel.htmlFor = 'hours-only';
   const addrOnly = el('input', ''); addrOnly.type = 'checkbox'; addrOnly.id = 'addr-only';
+  addrOnly.checked = params.get('addr') === '1';
   const addrLabel = el('label', 'meta', '住所の記載がある施設のみ'); addrLabel.htmlFor = 'addr-only';
   const filterRow = el('div', 'row');
   filterRow.append(hoursOnly, hoursLabel, addrOnly, addrLabel);
-  controls.append(search, catSelect, prefSelect, sortSelect, locate, csv);
-  page.append(controls, filterRow, locateNote, count, list, more);
+  controls.append(search, catSelect, prefSelect, sortSelect, locate, csv, copyLink, clearFilters);
+  page.append(controls, filterRow, locateNote, copyNote, count, list, more);
   root.replaceChildren(page);
 
   loadData().then(({ meta, facilities }) => {
@@ -331,6 +339,26 @@ function renderSearch(params: URLSearchParams): void {
       a.download = 'japan-living-map-facilities.csv';
       a.click();
       URL.revokeObjectURL(a.href);
+    });
+    copyLink.addEventListener('click', async () => {
+      const p = new URLSearchParams();
+      if (search.value.trim()) p.set('q', search.value.trim());
+      if (catSelect.value) p.set('cat', catSelect.value);
+      if (prefSelect.value) p.set('pref', prefSelect.value);
+      if (hoursOnly.checked) p.set('hours', '1');
+      if (addrOnly.checked) p.set('addr', '1');
+      const url = `${location.origin}${location.pathname}#/search${p.toString() ? `?${p.toString()}` : ''}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        copyNote.textContent = '検索リンクをコピーしました（現在地は含まれません）。';
+      } catch {
+        copyNote.textContent = `コピーできませんでした。リンク：${url}`;
+      }
+    });
+    clearFilters.addEventListener('click', () => {
+      search.value = ''; catSelect.value = ''; prefSelect.value = '';
+      sortSelect.value = 'default'; hoursOnly.checked = false; addrOnly.checked = false;
+      copyNote.textContent = ''; shown = 60; draw();
     });
     draw();
   }).catch(() => { count.textContent = '実データの読み込みに失敗しました（未取得として扱います）。'; more.style.display = 'none'; });
@@ -439,7 +467,9 @@ function renderRegions(): void {
   }
   prefA.value = '東京都'; prefB.value = '大阪府';
   const compareResult = el('div', '');
-  compareRow.append(prefA, prefB);
+  const compareCsv = el('button', 'button secondary', '比較結果をCSVで保存');
+  compareCsv.type = 'button';
+  compareRow.append(prefA, prefB, compareCsv);
   compareCard.append(compareRow, compareResult);
   const list = el('div', 'card-grid');
   list.append(el('p', 'meta', '実データを読み込み中…'));
@@ -471,25 +501,50 @@ function renderRegions(): void {
       }
       if (!list.children.length) list.append(el('p', '', '該当する都道府県がありません。'));
     };
+    const diffText = (a: number, b: number) => (a === b ? '±0' : a > b ? `+${(a - b).toLocaleString()}` : `-${(b - a).toLocaleString()}`);
     const drawCompare = () => {
       const table = el('table', 'data-table');
       const head = el('tr', '');
-      head.append(el('th', '', '分類'), el('th', '', prefA.value), el('th', '', prefB.value));
+      head.append(el('th', '', '分類'), el('th', '', prefA.value), el('th', '', prefB.value), el('th', '', `差（${prefA.value}−${prefB.value}）`));
       table.append(head);
+      const totalA = counts.get(prefA.value) ?? 0;
+      const totalB = counts.get(prefB.value) ?? 0;
       const totalRow = el('tr', '');
       totalRow.append(el('td', '', '住所確認済み掲載施設 合計'),
-        el('td', '', (counts.get(prefA.value) ?? 0).toLocaleString()),
-        el('td', '', (counts.get(prefB.value) ?? 0).toLocaleString()));
+        el('td', '', totalA.toLocaleString()),
+        el('td', '', totalB.toLocaleString()),
+        el('td', '', diffText(totalA, totalB)));
       table.append(totalRow);
       for (const cat of meta.categories) {
+        const a = byCat.get(prefA.value)?.get(cat) ?? 0;
+        const b = byCat.get(prefB.value)?.get(cat) ?? 0;
         const row = el('tr', '');
         row.append(el('td', '', cat),
-          el('td', '', (byCat.get(prefA.value)?.get(cat) ?? 0).toLocaleString()),
-          el('td', '', (byCat.get(prefB.value)?.get(cat) ?? 0).toLocaleString()));
+          el('td', '', a.toLocaleString()),
+          el('td', '', b.toLocaleString()),
+          el('td', '', diffText(a, b)));
         table.append(row);
       }
-      compareResult.replaceChildren(table);
+      compareResult.replaceChildren(table,
+        el('p', 'meta', '差は住所確認済みの掲載件数の差です。掲載は抽出データのため、施設の多さや住みやすさの評価ではありません。'));
     };
+    compareCsv.addEventListener('click', () => {
+      const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+      const lines = [`分類,${esc(prefA.value)},${esc(prefB.value)},差（A-B）,注記`,
+        ['住所確認済み掲載施設 合計', String(counts.get(prefA.value) ?? 0), String(counts.get(prefB.value) ?? 0),
+          String((counts.get(prefA.value) ?? 0) - (counts.get(prefB.value) ?? 0)), '抽出データの掲載件数であり評価ではない'].map(esc).join(','),
+        ...meta.categories.map((cat) => {
+          const a = byCat.get(prefA.value)?.get(cat) ?? 0;
+          const b = byCat.get(prefB.value)?.get(cat) ?? 0;
+          return [cat, String(a), String(b), String(a - b), '出典：OpenStreetMap（ODbL 1.0）'].map(esc).join(',');
+        })];
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'japan-living-map-region-compare.csv';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
     prefA.addEventListener('change', drawCompare);
     prefB.addEventListener('change', drawCompare);
     drawCompare();
@@ -514,22 +569,42 @@ function renderGuide(): void {
   const page = el('section', '');
   page.append(el('h1', '', '暮らしの案内'), notice(),
     el('p', '', '目的を選ぶと、探すとよい施設分類と公式の確認先を案内します。これは有料AIを使わないルールベース案内です。診断・治療の判断や、制度が適用されるかどうかの最終判断は行いません。営業状況は推測せず要確認と表示します。'));
+  const controls = el('div', 'row');
+  const guideSearch = el('input', 'input');
+  guideSearch.placeholder = '案内をキーワードで絞り込み（例：保育、介護）';
+  guideSearch.setAttribute('aria-label', '案内をキーワードで絞り込み');
+  const guidePref = el('select', 'input');
+  guidePref.setAttribute('aria-label', '探す都道府県');
+  const allPref = el('option', '', '都道府県：すべて'); allPref.value = ''; guidePref.append(allPref);
+  for (const p of PREFECTURES) { const o = el('option', '', p); o.value = p; guidePref.append(o); }
+  controls.append(guideSearch, guidePref);
   const grid = el('div', 'card-grid');
-  for (const topic of GUIDE_TOPICS) {
-    const card = el('article', 'card');
-    card.append(el('h3', '', topic.title), el('p', '', topic.text));
-    const row = el('div', 'row');
-    for (const cat of topic.categories) {
-      const link = el('a', 'button secondary', `${cat}を探す`);
-      link.href = `#/search?cat=${encodeURIComponent(cat)}`;
-      row.append(link);
+  const drawGuide = () => {
+    const q = guideSearch.value.trim();
+    grid.replaceChildren();
+    for (const topic of GUIDE_TOPICS) {
+      if (q && !`${topic.title}${topic.text}${topic.categories.join('')}`.includes(q)) continue;
+      const card = el('article', 'card');
+      card.append(el('h3', '', topic.title), el('p', '', topic.text));
+      const row = el('div', 'row');
+      for (const cat of topic.categories) {
+        const link = el('a', 'button secondary', guidePref.value ? `${guidePref.value}で${cat}を探す` : `${cat}を探す`);
+        link.href = `#/search?cat=${encodeURIComponent(cat)}${guidePref.value ? `&pref=${encodeURIComponent(guidePref.value)}` : ''}`;
+        row.append(link);
+      }
+      const official = el('a', 'button secondary', `公式確認先：${topic.official}`);
+      official.href = topic.url; official.target = '_blank'; official.rel = 'noopener noreferrer';
+      card.append(row, el('p', 'meta', `出典：${topic.official}（${topic.url}）／確認状態：公式情報で確認`), official);
+      grid.append(card);
     }
-    const official = el('a', 'button secondary', `公式確認先：${topic.official}`);
-    official.href = topic.url; official.target = '_blank'; official.rel = 'noopener noreferrer';
-    card.append(row, el('p', 'meta', `出典：${topic.official}（${topic.url}）／確認状態：公式情報で確認`), official);
-    grid.append(card);
-  }
-  page.append(grid);
+    if (!grid.children.length) grid.append(el('p', '', '該当する案内がありません。キーワードを変えてお試しください。'));
+  };
+  guideSearch.addEventListener('input', drawGuide);
+  guidePref.addEventListener('change', drawGuide);
+  drawGuide();
+  page.append(controls,
+    el('p', 'meta', '都道府県を選ぶと、施設検索にもその都道府県が引き継がれます（住所に都道府県名が登録されている施設のみで絞り込まれます）。'),
+    grid);
   root.replaceChildren(page);
 }
 
